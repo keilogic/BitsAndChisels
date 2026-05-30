@@ -6,14 +6,12 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import io.github.coolmineman.bitsandchisels.duck.CubeRenderStuff;
-import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
+import net.fabricmc.fabric.api.renderer.v1.Renderer;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
-import net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder;
+import net.fabricmc.fabric.api.renderer.v1.mesh.MutableMesh;
 import net.fabricmc.fabric.api.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
-import net.fabricmc.fabric.api.renderer.v1.model.SpriteFinder;
 import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.model.BakedQuad;
@@ -31,9 +29,19 @@ public class BitMeshes {
 
     private BitMeshes() { }
 
+    public static Mesh createFilledMesh(BlockState state) {
+        BlockState[][][] states = new BlockState[16][16][16];
+        for (int x = 0; x < 16; x++) {
+            for (int y = 0; y < 16; y++) {
+                Arrays.fill(states[x][y], state);
+            }
+        }
+        return createMesh(states, null, null);
+    }
+
     public static Mesh createMesh(BlockState[][][] states, @Nullable World world, @Nullable BlockPos pos) {
-        MeshBuilder builder = RendererAccess.INSTANCE.getRenderer().meshBuilder();
-        QuadEmitter emitter = builder.getEmitter();
+        MutableMesh mesh = Renderer.get().mutableMesh();
+        QuadEmitter emitter = mesh.emitter();
         Vector3f tmp = new Vector3f();
         boolean[][] used = new boolean[16][16];
 
@@ -153,7 +161,7 @@ public class BitMeshes {
                 }
             }
         }
-        return builder.build();
+        return mesh.immutableCopy();
     }
 
     private static void doQuad(@Nullable World world, @Nullable BlockPos pos, QuadEmitter emitter, Vector3f tmp, Direction d, BlockState state, int minx, int miny, int minz, int maxx, int maxy, int maxz) {
@@ -162,9 +170,9 @@ public class BitMeshes {
             BakedQuad vanillaQuad = cubeRenderStuff.getQuads(d.getId())[z];
             MutableQuadView quad = emitter.fromVanilla(vanillaQuad, cubeRenderStuff.getMaterials(d.getId())[z], d);
             BitMeshes.transformQuad(quad, vanillaQuad.getSprite(), minx, miny, minz, maxx, maxy, maxz, tmp);
-            if (vanillaQuad.hasColor()) {
-                int color = 0xFF000000 | ColorPolice.getBlockColor(state, world, pos, vanillaQuad.getColorIndex());
-                quad.spriteColor(0, color, color, color, color);
+            if (vanillaQuad.hasTint()) {
+                int color = 0xFF000000 | ColorPolice.getBlockColor(state, world, pos, vanillaQuad.getTintIndex());
+                quad.color(color, color, color, color);
             }
             if (!canCull(d, minx, miny, minz)) quad.cullFace(null);
             emitter = emitter.emit();

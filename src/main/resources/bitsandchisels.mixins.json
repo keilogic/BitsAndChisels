@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "io.github.coolmineman.bitsandchisels.mixin",
-  "compatibilityLevel": "JAVA_8",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [
     "SimpleVoxelShapeFactory"
   ],
@@ -11,6 +11,7 @@
     "RedSelectionBoxMixin",
     "BakedQuadAccessor",
     "BlockStateMixin",
+    "ItemModelManagerMixin",
     "MinecraftClientMixin",
     "ClientPlayerEntityMixin"
   ],

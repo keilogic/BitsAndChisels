@@ -1,27 +1,24 @@
 package io.github.coolmineman.bitsandchisels;
 
-import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
-import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-import com.mojang.datafixers.util.Pair;
-
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.NbtComponent;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
+import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
 import net.fabricmc.fabric.api.renderer.v1.model.ModelHelper;
-import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
-import net.fabricmc.fabric.api.rendering.data.v1.RenderAttachedBlockView;
+import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.render.model.Baker;
 import net.minecraft.client.render.model.ModelBakeSettings;
-import net.minecraft.client.render.model.ModelLoader;
+import net.minecraft.client.render.model.ModelTextures;
 import net.minecraft.client.render.model.UnbakedModel;
-import net.minecraft.client.render.model.json.ModelOverrideList;
 import net.minecraft.client.render.model.json.ModelTransformation;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
@@ -34,52 +31,49 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.BlockRenderView;
 
-public class BitsBlockModel implements UnbakedModel, BakedModel, FabricBakedModel {
-    public static final SpriteIdentifier SPRITE = new SpriteIdentifier(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, new Identifier("bitsandchisels", "block/null"));
+public class BitsBlockModel implements BakedModel, FabricBakedModel {
+    public static final SpriteIdentifier SPRITE = new SpriteIdentifier(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, BitsAndChisels.id("block/null"));
     static boolean frapiwarn = false;
 
     // *Important Stuff
 
     private static LRUCache<NbtCompound, Mesh> cache = new LRUCache<>(200); //Should be enough (tm)
+    private final Mesh itemMesh;
 
-    @Override
-    public void emitBlockQuads(BlockRenderView blockView, BlockState state, BlockPos pos, Supplier<Random> randomSupplier, RenderContext context) {
-        Object mesh = ((RenderAttachedBlockView) blockView).getBlockEntityRenderAttachment(pos);
-        if (mesh instanceof Mesh) context.meshConsumer().accept((Mesh) mesh);
+    public BitsBlockModel() {
+        this.itemMesh = null;
+    }
+
+    public BitsBlockModel(ItemStack stack) {
+        NbtComponent data = stack.get(DataComponentTypes.BLOCK_ENTITY_DATA);
+        NbtCompound tag = data == null ? null : data.copyNbt();
+        this.itemMesh = tag == null ? null : cache.computeIfAbsent(tag, BitsBlockModel::createItemMesh);
+    }
+
+    private static Mesh createItemMesh(NbtCompound tag) {
+        BlockState[][][] bits = new BlockState[16][16][16];
+        if (BitNbtUtil.read3DBitArray(tag, bits)) {
+            return BitMeshes.createMesh(bits, null, null);
+        }
+        return null;
     }
 
     @Override
-    public void emitItemQuads(ItemStack stack, Supplier<Random> randomSupplier, RenderContext context) {
-        Mesh mesh = cache.computeIfAbsent(stack.getNbt(), discard -> {
-            NbtCompound tag = stack.getSubNbt("BlockEntityTag");
-            if (tag != null) {
-                BlockState[][][] bits = new BlockState[16][16][16];
-                if (BitNbtUtil.read3DBitArray(tag, bits)) {
-                    return BitMeshes.createMesh(bits, null, null);
-                }
-            }
-            return null;
-        });
+    public void emitBlockQuads(QuadEmitter emitter, BlockRenderView blockView, BlockState state, BlockPos pos, Supplier<Random> randomSupplier, Predicate<Direction> cullTest) {
+        BlockEntity blockEntity = blockView.getBlockEntity(pos);
+        if (blockEntity instanceof BitsBlockEntity bitsBlockEntity && bitsBlockEntity.mesh != null) {
+            bitsBlockEntity.mesh.outputTo(emitter);
+        }
+    }
 
-        if (mesh != null) context.meshConsumer().accept(mesh);
+    @Override
+    public void emitItemQuads(QuadEmitter emitter, Supplier<Random> randomSupplier) {
+        if (itemMesh != null) {
+            itemMesh.outputTo(emitter);
+        }
     }
 
     //*Stubs
-
-    @Override
-    public Collection<Identifier> getModelDependencies() {
-        return Collections.emptySet();
-    }
-
-    @Override
-    public BakedModel bake(Baker var1, Function<SpriteIdentifier, Sprite> var2, ModelBakeSettings var3, Identifier var4) {
-        return this;
-    }
-
-    @Override
-    public void setParents(Function<Identifier, UnbakedModel> var1) {
-        //???
-    }
 
     @Override
     public List<BakedQuad> getQuads(BlockState state, Direction face, Random random) {
@@ -106,11 +100,6 @@ public class BitsBlockModel implements UnbakedModel, BakedModel, FabricBakedMode
     }
 
     @Override
-    public boolean isBuiltin() {
-        return false;
-    }
-
-    @Override
     public Sprite getParticleSprite() {
         return SPRITE.getSprite();
     }
@@ -121,12 +110,18 @@ public class BitsBlockModel implements UnbakedModel, BakedModel, FabricBakedMode
     }
 
     @Override
-    public ModelOverrideList getOverrides() {
-        return ModelOverrideList.EMPTY;
-    }
-
-    @Override
     public boolean isVanillaAdapter() {
         return false;
+    }
+
+    public static class Unbaked implements UnbakedModel {
+        @Override
+        public void resolve(Resolver resolver) {
+        }
+
+        @Override
+        public BakedModel bake(ModelTextures textures, Baker baker, ModelBakeSettings settings, boolean ambientOcclusion, boolean isSideLit, ModelTransformation transformation) {
+            return new BitsBlockModel();
+        }
     }
 }

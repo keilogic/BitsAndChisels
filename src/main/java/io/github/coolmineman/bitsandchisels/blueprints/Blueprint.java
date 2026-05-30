@@ -5,6 +5,7 @@ import java.util.Map;
 
 import io.github.coolmineman.bitsandchisels.BitNbtUtil;
 import io.github.coolmineman.bitsandchisels.BitsAndChisels;
+import io.github.coolmineman.bitsandchisels.StackNbt;
 import io.github.coolmineman.bitsandchisels.api.BitUtils;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -26,24 +27,26 @@ public class Blueprint extends Item implements CauldronBehavior {
 
     public Blueprint(Settings settings) {
         super(settings);
-        CauldronBehavior.WATER_CAULDRON_BEHAVIOR.put(this, this);
+        CauldronBehavior.WATER_CAULDRON_BEHAVIOR.map().put(this, this);
     }
 
     @Override
     public ActionResult useOnBlock(ItemUsageContext context) {
         World world = context.getWorld();
         if (!world.isClient) {
-            if (context.getStack().getSubNbt(BLUEPRINT_STRING) == null) {
+            NbtCompound storedBlueprint = StackNbt.get(context.getStack(), BLUEPRINT_STRING);
+            if (storedBlueprint == null) {
                 BlockState[][][] target = BitUtils.getBitArray(world, context.getBlockPos());
                 if (target != null) {
-                    NbtCompound blueprintTag = context.getStack().getOrCreateSubNbt(BLUEPRINT_STRING);
+                    NbtCompound blueprintTag = new NbtCompound();
                     BitNbtUtil.write3DBitArray(blueprintTag, target);
+                    StackNbt.set(context.getStack(), BLUEPRINT_STRING, blueprintTag);
                     return ActionResult.SUCCESS;
                 }
             } else {
                 BlockPos placePos = context.getBlockPos().offset(context.getSide());
                 BlockState[][][] bits = new BlockState[16][16][16];
-                BitNbtUtil.read3DBitArray(context.getStack().getSubNbt(BLUEPRINT_STRING), bits);
+                BitNbtUtil.read3DBitArray(storedBlueprint, bits);
                 Map<BlockState, IntList> invMap = indexPlayerInventory(context.getPlayer());
                 boolean update = false;
                 for (int i = 0; i < 16; i++) {
@@ -72,7 +75,7 @@ public class Blueprint extends Item implements CauldronBehavior {
                 }
                 if (update) {
                     BitUtils.update(world, placePos);
-                    context.getPlayer().getItemCooldownManager().set(BitsAndChisels.BLUEPRINT, 5);
+                    context.getPlayer().getItemCooldownManager().set(context.getStack(), 5);
                     return ActionResult.SUCCESS;
                 }
             }
@@ -97,12 +100,12 @@ public class Blueprint extends Item implements CauldronBehavior {
 
     @Override
     public Text getName(ItemStack stack) {
-        return stack.getSubNbt(BLUEPRINT_STRING) == null ? Text.translatable(this.getTranslationKey() + ".unwritten") : super.getName(stack);
+        return StackNbt.get(stack, BLUEPRINT_STRING) == null ? Text.translatable(this.getTranslationKey() + ".unwritten") : super.getName(stack);
     }
 
     @Override
     public ActionResult interact(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, ItemStack stack) {
-        stack.removeSubNbt(BLUEPRINT_STRING);
+        StackNbt.remove(stack, BLUEPRINT_STRING);
         return ActionResult.SUCCESS;
     }
     

@@ -82,7 +82,7 @@ public class BitNbtUtil {
         if (tag == null) {
             return Blocks.AIR.getDefaultState();
         } else {
-            return NbtHelper.toBlockState(Registries.BLOCK.getReadOnlyWrapper(), tag);
+            return NbtHelper.toBlockState(Registries.BLOCK, tag);
         }
     }
 

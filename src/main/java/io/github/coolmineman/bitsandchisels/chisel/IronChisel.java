@@ -1,39 +1,27 @@
 package io.github.coolmineman.bitsandchisels.chisel;
 
 import io.github.coolmineman.bitsandchisels.BitsAndChisels;
+import io.github.coolmineman.bitsandchisels.BitsActionPayload;
 import io.github.coolmineman.bitsandchisels.api.BitUtils;
 import io.github.coolmineman.bitsandchisels.api.client.RedBoxCallback;
-import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
-import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.ToolItem;
-import net.minecraft.item.ToolMaterials;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayNetworkHandler;
-import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.ActionResult;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
-public class IronChisel extends ToolItem implements ServerPlayNetworking.PlayChannelHandler {
+public class IronChisel extends Item {
 
-    public static final Identifier PACKET_ID = new Identifier("bitsandchisels", "iron_chisel_packet");
     private long lastBreakTick = 0;
 
     public IronChisel(Settings settings) {
-        super(ToolMaterials.STONE, settings);
-        ServerPlayNetworking.registerGlobalReceiver(PACKET_ID, this);
+        super(settings.maxCount(1));
         AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> {
             Item i = player.getStackInHand(hand).getItem();
             if (i instanceof IronChisel) {
@@ -41,21 +29,6 @@ public class IronChisel extends ToolItem implements ServerPlayNetworking.PlayCha
                 return ((IronChisel)i).interactBreakBlockClient(player, world, pos);
             }
             return ActionResult.PASS;
-        });
-    }
-
-    @Override
-    public void receive(MinecraftServer server, ServerPlayerEntity player, ServerPlayNetworkHandler handler, PacketByteBuf buf, PacketSender responseSender) {
-        BlockPos pos = buf.readBlockPos();
-        int x = buf.readInt();
-        int y = buf.readInt();
-        int z = buf.readInt();
-        server.execute(() -> {
-            // Execute on the main thread
-            ItemStack stack = player.getMainHandStack();
-            if (stack.getItem() == BitsAndChisels.IRON_CHISEL && player.getBlockPos().getSquaredDistance(pos) < 81) {
-                BitUtils.attemptBreakRegion(player, pos, x, y, z, x + 3, y + 3, z + 3);
-            }
         });
     }
 
@@ -87,12 +60,7 @@ public class IronChisel extends ToolItem implements ServerPlayNetworking.PlayCha
             int y = (int) Math.floor(Math.floor(((hit.getPos().getY() - pos.getY()) * 16) + (direction.getOffsetY() * -0.5d)) / 4) * 4;
             int z = (int) Math.floor(Math.floor(((hit.getPos().getZ() - pos.getZ()) * 16) + (direction.getOffsetZ() * -0.5d)) / 4) * 4;
             if (BitUtils.exists(BitUtils.getBit(world, pos, x, y, z))) {
-                PacketByteBuf passedData = new PacketByteBuf(Unpooled.buffer());
-                passedData.writeBlockPos(pos);
-                passedData.writeInt(x);
-                passedData.writeInt(y);
-                passedData.writeInt(z);
-                ClientPlayNetworking.send(PACKET_ID, passedData);
+                ClientPlayNetworking.send(new BitsActionPayload(BitsActionPayload.Action.IRON_CHISEL, pos, x, y, z, x, y, z, true));
                 lastBreakTick = getTime();
                 return ActionResult.SUCCESS;
             }

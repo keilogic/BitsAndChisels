@@ -1,35 +1,25 @@
 package io.github.coolmineman.bitsandchisels.chisel;
 
 import io.github.coolmineman.bitsandchisels.BitsAndChisels;
+import io.github.coolmineman.bitsandchisels.BitsActionPayload;
 import io.github.coolmineman.bitsandchisels.api.BitUtils;
 import io.github.coolmineman.bitsandchisels.api.client.AirSwingItem;
 import io.github.coolmineman.bitsandchisels.api.client.RedBoxCallback;
-import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
-import net.fabricmc.fabric.api.networking.v1.PacketSender;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ToolItem;
-import net.minecraft.item.ToolMaterials;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayNetworkHandler;
-import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.ActionResult;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
-public class SmartChisel extends ToolItem implements ServerPlayNetworking.PlayChannelHandler, AirSwingItem {
-    public static final Identifier PACKET_ID = new Identifier("bitsandchisels", "smart_chisel_packet");
+public class SmartChisel extends Item implements AirSwingItem {
 
     BlockPos block = null;
 
@@ -42,8 +32,7 @@ public class SmartChisel extends ToolItem implements ServerPlayNetworking.PlayCh
     private long lastBreakTick = 0;
 
     public SmartChisel(Settings settings) {
-        super(ToolMaterials.IRON, settings);
-        ServerPlayNetworking.registerGlobalReceiver(PACKET_ID, this);
+        super(settings.maxCount(1));
         AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> {
             Item i = player.getStackInHand(hand).getItem();
             if (i instanceof SmartChisel) {
@@ -97,27 +86,6 @@ public class SmartChisel extends ToolItem implements ServerPlayNetworking.PlayCh
         });
     }
 
-    @Override
-    public void receive(MinecraftServer server, ServerPlayerEntity player, ServerPlayNetworkHandler handler, PacketByteBuf buf, PacketSender responseSender) {
-        BlockPos pos = buf.readBlockPos();
-        int x1 = buf.readInt();
-        int y1 = buf.readInt();
-        int z1 = buf.readInt();
-        int x2 = buf.readInt();
-        int y2 = buf.readInt();
-        int z2 = buf.readInt();
-        server.execute(() -> {
-            if (
-                player.getMainHandStack().getItem() == BitsAndChisels.SMART_CHISEL &&
-                player.getBlockPos().getSquaredDistance(pos) < 81 &&
-                x1 <= x2 && y1 <= y2 && z1 <= z2 &&
-                ((x2 - x1) * (x2 - x1)) + ((y2 - y1) * (y2 - y1)) + ((z2 - z1) * (z2 - z1)) <= 1000000
-            ) {
-                BitUtils.attemptBreakRegion(player, pos, x1, y1, z1, x2, y2, z2);
-            }
-        });
-    }
-
     public ActionResult interactBreakBlockClient(PlayerEntity player, World world, BlockPos pos) {
         if (getTime() - lastBreakTick < 5) return ActionResult.CONSUME;
         MinecraftClient client = MinecraftClient.getInstance();
@@ -137,8 +105,6 @@ public class SmartChisel extends ToolItem implements ServerPlayNetworking.PlayCh
                     bitz = z;
                     haspos1 = true;
                 } else {
-                    PacketByteBuf passedData = new PacketByteBuf(Unpooled.buffer());
-
                     int blockXOffset = pos.getX() - block.getX();
                     int blockYOffset = pos.getY() - block.getY();
                     int blockZOffset = pos.getZ() - block.getZ();
@@ -151,14 +117,7 @@ public class SmartChisel extends ToolItem implements ServerPlayNetworking.PlayCh
                     int maxy = Math.max(bity, blockYOffset * 16 + y);
                     int maxz = Math.max(bitz, blockZOffset * 16 + z);
 
-                    passedData.writeBlockPos(block);
-                    passedData.writeInt(minx);
-                    passedData.writeInt(miny);
-                    passedData.writeInt(minz);
-                    passedData.writeInt(maxx);
-                    passedData.writeInt(maxy);
-                    passedData.writeInt(maxz);
-                    ClientPlayNetworking.send(PACKET_ID, passedData);
+                    ClientPlayNetworking.send(new BitsActionPayload(BitsActionPayload.Action.SMART_CHISEL, block, minx, miny, minz, maxx, maxy, maxz, true));
                     haspos1 = false;
                 }
                 return ActionResult.SUCCESS;

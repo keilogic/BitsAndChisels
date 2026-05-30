@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "bitsandchisels",
-  "version": "2.7.3",
+  "version": "2.7.3+1.21.4",
   "name": "BitsAndChisels",
   "description": "Turn Blocks Into Small Bits With Chisels; Build All The Things",
   "authors": [
@@ -20,23 +20,15 @@
     ],
     "client": [
       "io.github.coolmineman.bitsandchisels.BitsBlockClient"
-    ],
-    "rei_client": [
-      "io.github.coolmineman.bitsandchisels.tellreistopbad.TellReiStopBad"
     ]
   },
   "mixins": [
     "bitsandchisels.mixins.json"
   ],
-  "custom": {
-    "dashloader:customobject": [
-      "io.github.coolmineman.bitsandchisels.dashloader.DashBitsBlockModel",
-      "io.github.coolmineman.bitsandchisels.dashloader.DashBitItemModel"
-    ]
-  },
   "depends": {
-    "fabricloader": ">=0.7.4",
-    "minecraft": "*"
+    "fabricloader": ">=0.16.14",
+    "fabric-api": "*",
+    "minecraft": "~1.21.4"
   },
   "accessWidener": "b&c_ahhh.accesswidener"
 }

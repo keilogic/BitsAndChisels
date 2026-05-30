@@ -1,27 +1,21 @@
 package io.github.coolmineman.bitsandchisels.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import io.github.coolmineman.bitsandchisels.api.client.RedBoxCallback;
 import net.minecraft.block.BlockState;
+import net.minecraft.client.render.VertexRendering;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.shape.VoxelShape;
 
 @Mixin(WorldRenderer.class)
 public class RedSelectionBoxMixin implements RedBoxCallback.IRedBoxDrawer {
-
-    @Shadow
-    private static void drawCuboidShapeOutline(MatrixStack matrixStack, VertexConsumer vertexConsumer, VoxelShape voxelShape, double d, double e, double f, float g, float h, float i, float j) {
-        throw new RuntimeException("mixin failed");
-    }
 
     @Inject(at = @At("HEAD"), method = "drawBlockOutline")
     private void drawBlockOutlineAddon(MatrixStack matrixStack, VertexConsumer vertexConsumer, Entity entity, double d, double e, double f, BlockPos blockPos, BlockState blockState, CallbackInfo bruh) {
@@ -41,6 +35,6 @@ public class RedSelectionBoxMixin implements RedBoxCallback.IRedBoxDrawer {
         double y1 = ((double)bity2) * 0.0625d;
         double z1 = ((double)bitz2) * 0.0625d;
 
-        WorldRenderer.drawBox(matrixStack, vertexConsumer, x + xoffset, y + yoffset, z + zoffset, x1 + xoffset, y1 + yoffset, z1 + zoffset, 1f, 0f, 0f, 0.4f);
+        VertexRendering.drawBox(matrixStack, vertexConsumer, x + xoffset, y + yoffset, z + zoffset, x1 + xoffset, y1 + yoffset, z1 + zoffset, 1f, 0f, 0f, 0.4f);
     }
 }

@@ -1,11 +1,16 @@
 package io.github.coolmineman.bitsandchisels;
 
+import java.util.List;
+
 import net.minecraft.block.Block;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.LoreComponent;
+import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtString;
+import net.minecraft.text.Text;
+import net.minecraft.world.World;
 
 public class ItemHelpers {
     private ItemHelpers(){}
@@ -15,14 +20,12 @@ public class ItemHelpers {
     }
 
     public static ItemStack addBlockEntityNbt(ItemStack stack, BlockEntity blockEntity) {
-        NbtCompound compoundTag = blockEntity.createNbt();
-        NbtCompound compoundTag3;
-        stack.setSubNbt("BlockEntityTag", compoundTag);
-        compoundTag3 = new NbtCompound();
-        NbtList listTag = new NbtList();
-        listTag.add(NbtString.of("\"(+NBT)\""));
-        compoundTag3.put("Lore", listTag);
-        stack.setSubNbt("display", compoundTag3);
+        if (blockEntity == null) return stack;
+        World world = blockEntity.getWorld();
+        if (world == null) return stack;
+        NbtCompound compoundTag = blockEntity.createNbt(world.getRegistryManager());
+        BlockItem.setBlockEntityData(stack, blockEntity.getType(), compoundTag);
+        stack.set(DataComponentTypes.LORE, new LoreComponent(List.of(Text.literal("(+NBT)"))));
         return stack;
     }
 }

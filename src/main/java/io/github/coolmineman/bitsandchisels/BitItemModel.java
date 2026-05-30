@@ -1,44 +1,33 @@
 package io.github.coolmineman.bitsandchisels;
 
-import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
-import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.joml.Vector3f;
 
-import com.mojang.datafixers.util.Pair;
-
-import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
+import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
+import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
 import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
-import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
-import net.fabricmc.fabric.api.renderer.v1.render.RenderContext.QuadTransform;
 import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.color.block.BlockColorProvider;
 import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.render.model.Baker;
 import net.minecraft.client.render.model.ModelBakeSettings;
-import net.minecraft.client.render.model.ModelLoader;
+import net.minecraft.client.render.model.ModelTextures;
 import net.minecraft.client.render.model.UnbakedModel;
-import net.minecraft.client.render.model.json.ModelOverrideList;
 import net.minecraft.client.render.model.json.ModelTransformation;
 import net.minecraft.client.render.model.json.Transformation;
 import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.BlockRenderView;
 
-public class BitItemModel implements UnbakedModel, BakedModel, FabricBakedModel {
+public class BitItemModel implements BakedModel, FabricBakedModel {
 
     //Copied from fapi
 
@@ -56,22 +45,21 @@ public class BitItemModel implements UnbakedModel, BakedModel, FabricBakedModel 
     public static final Transformation TRANSFORM_BLOCK_1ST_PERSON_RIGHT = makeTransform(0, 45, 0, 0, 0, 0, 0.4f * 0.5f, 0.4f * 0.5f, 0.4f * 0.5f);
     public static final Transformation TRANSFORM_BLOCK_1ST_PERSON_LEFT = makeTransform(0, 225, 0, 0, 0, 0, 0.4f * 0.5f, 0.4f * 0.5f, 0.4f * 0.5f);
     
-    private static BlockState transform_state;
-    private static final QuadTransform TRANSFORM = quad -> {
-        BlockColorProvider colorthing = ColorProviderRegistry.BLOCK.get(transform_state.getBlock());
-        if (colorthing != null) {
-            int color = 0xFF000000 | ColorPolice.getBlockColor(transform_state, null, null, quad.colorIndex());
-            quad.spriteColor(0, color, color, color, color);
-        }
-        return true;
-    };
-
 	/**
 	 * Mimics the vanilla model transformation * 0.5 used for most vanilla blocks,
 	 */
     public static final ModelTransformation MODEL_TRANSFORM_BLOCK = new ModelTransformation(TRANSFORM_BLOCK_3RD_PERSON_RIGHT, TRANSFORM_BLOCK_3RD_PERSON_RIGHT, TRANSFORM_BLOCK_1ST_PERSON_LEFT, TRANSFORM_BLOCK_1ST_PERSON_RIGHT, Transformation.IDENTITY, TRANSFORM_BLOCK_GUI, TRANSFORM_BLOCK_GROUND, TRANSFORM_BLOCK_FIXED);
     
-    private static LRUCache<NbtCompound, BlockState> cache = new LRUCache<>(200);
+    private final Mesh itemMesh;
+
+    public BitItemModel() {
+        this.itemMesh = null;
+    }
+
+    public BitItemModel(ItemStack stack) {
+        BlockState state = BitNbtUtil.toBlockState(StackNbt.get(stack, "bit"));
+        this.itemMesh = state.isAir() ? null : BitMeshes.createFilledMesh(state);
+    }
 
     @Override
     public boolean isVanillaAdapter() {
@@ -79,17 +67,15 @@ public class BitItemModel implements UnbakedModel, BakedModel, FabricBakedModel 
     }
 
     @Override
-    public void emitBlockQuads(BlockRenderView blockView, BlockState state, BlockPos pos, Supplier<Random> randomSupplier, RenderContext context) {
+    public void emitBlockQuads(QuadEmitter emitter, BlockRenderView blockView, BlockState state, BlockPos pos, Supplier<Random> randomSupplier, Predicate<Direction> cullTest) {
         throw new UnsupportedOperationException();
     }
 
     @Override
-    public void emitItemQuads(ItemStack stack, Supplier<Random> randomSupplier, RenderContext context) {
-        if (!stack.hasNbt() || stack.getSubNbt("bit") == null) return;
-        transform_state = cache.computeIfAbsent(stack.getNbt(), tag -> BitNbtUtil.toBlockState(stack.getSubNbt("bit")));
-        context.pushTransform(TRANSFORM);
-        context.fallbackConsumer().accept(MinecraftClient.getInstance().getBlockRenderManager().getModel(transform_state));
-        context.popTransform();
+    public void emitItemQuads(QuadEmitter emitter, Supplier<Random> randomSupplier) {
+        if (itemMesh != null) {
+            itemMesh.outputTo(emitter);
+        }
     }
 
     @Override
@@ -114,13 +100,8 @@ public class BitItemModel implements UnbakedModel, BakedModel, FabricBakedModel 
     }
 
     @Override
-    public boolean isBuiltin() {
-        return false;
-    }
-
-    @Override
     public Sprite getParticleSprite() {
-        return null;
+        return BitsBlockModel.SPRITE.getSprite();
     }
 
     @Override
@@ -128,25 +109,15 @@ public class BitItemModel implements UnbakedModel, BakedModel, FabricBakedModel 
         return MODEL_TRANSFORM_BLOCK;
     }
 
-    @Override
-    public ModelOverrideList getOverrides() {
-        return ModelOverrideList.EMPTY;
-    }
+    public static class Unbaked implements UnbakedModel {
+        @Override
+        public void resolve(Resolver resolver) {
+        }
 
-    @Override
-    public Collection<Identifier> getModelDependencies() {
-        return Collections.emptyList();
-    }
-
-    @Override
-    public BakedModel bake(Baker var1, Function<SpriteIdentifier, Sprite> var2, ModelBakeSettings var3,
-            Identifier var4) {
-        return this;
-    }
-
-    @Override
-    public void setParents(Function<Identifier, UnbakedModel> var1) {
-        //???
+        @Override
+        public BakedModel bake(ModelTextures textures, Baker baker, ModelBakeSettings settings, boolean ambientOcclusion, boolean isSideLit, ModelTransformation transformation) {
+            return new BitItemModel();
+        }
     }
     
 }

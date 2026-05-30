@@ -6,7 +6,6 @@ import io.github.coolmineman.bitsandchisels.mixin.SimpleVoxelShapeFactory;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
-import net.fabricmc.fabric.api.rendering.data.v1.RenderAttachmentBlockEntity;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.BlockEntity;
@@ -15,6 +14,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
@@ -22,7 +22,7 @@ import net.minecraft.util.shape.BitSetVoxelSet;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 
-public class BitsBlockEntity extends BlockEntity implements RenderAttachmentBlockEntity {
+public class BitsBlockEntity extends BlockEntity {
     private BlockState[][][] states;
     @Environment(EnvType.CLIENT)
     protected Mesh mesh;
@@ -52,8 +52,8 @@ public class BitsBlockEntity extends BlockEntity implements RenderAttachmentBloc
     }
 
     @Override
-    public void writeNbt(NbtCompound tag) {
-        super.writeNbt(tag);
+    protected void writeNbt(NbtCompound tag, RegistryWrapper.WrapperLookup registryLookup) {
+        super.writeNbt(tag, registryLookup);
         if (!alive) return;
         if (nbtCache == null) {
             BitsAndChisels.LOGGER.error("NbtCache should not be null!");
@@ -64,8 +64,8 @@ public class BitsBlockEntity extends BlockEntity implements RenderAttachmentBloc
     }
 
     @Override
-    public void readNbt(NbtCompound tag) {
-        super.readNbt(tag);
+    protected void readNbt(NbtCompound tag, RegistryWrapper.WrapperLookup registryLookup) {
+        super.readNbt(tag, registryLookup);
         BitNbtUtil.read3DBitArray(tag, states);
         rebuildShape();
         if (getWorld() != null && getWorld().isClient) {
@@ -150,7 +150,7 @@ public class BitsBlockEntity extends BlockEntity implements RenderAttachmentBloc
 
     @Override
     public Packet<ClientPlayPacketListener> toUpdatePacket() {
-        return BlockEntityUpdateS2CPacket.create(this, be -> ((BitsBlockEntity)be).createNbt());
+        return BlockEntityUpdateS2CPacket.create(this);
     }
 
     public void sync() {
@@ -160,16 +160,9 @@ public class BitsBlockEntity extends BlockEntity implements RenderAttachmentBloc
 
     // Begin crimes agains modding
     @Override
-    public NbtCompound toInitialChunkDataNbt() {
-        sync();
-        return new NbtCompound();
+    public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup registryLookup) {
+        return createNbt(registryLookup);
     }
     // End crimes agains modding
-
-    @Environment(EnvType.CLIENT)
-    @Override
-    public @Nullable Object getRenderAttachmentData() {
-        return mesh;
-    }
 
 }

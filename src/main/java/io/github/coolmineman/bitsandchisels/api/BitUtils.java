@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import io.github.coolmineman.bitsandchisels.BitNbtUtil;
 import io.github.coolmineman.bitsandchisels.BitsAndChisels;
 import io.github.coolmineman.bitsandchisels.BitsBlockEntity;
+import io.github.coolmineman.bitsandchisels.StackNbt;
 import io.github.coolmineman.bitsandchisels.claimsgarbage.StupidUtil;
 import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
@@ -64,7 +65,7 @@ public class BitUtils {
     public static boolean canBreak(PlayerEntity player, BlockPos block, int x, int y, int z) {
         if (player instanceof ServerPlayerEntity && !StupidUtil.canBreak((ServerPlayerEntity) player, block)) return false;
         World world = player.getEntityWorld();
-        if (!world.canSetBlock(block)) return false;
+        if (!world.isInBuildLimit(block)) return false;
         if (!world.canPlayerModifyAt(player, block)) return false;
         return true;
     }
@@ -95,12 +96,12 @@ public class BitUtils {
 
     public static ItemStack getBitItemStack(BlockState state) {
         ItemStack result = new ItemStack(BitsAndChisels.BIT_ITEM);
-        result.setSubNbt("bit", BitNbtUtil.fromBlockState(state));
+        StackNbt.set(result, "bit", BitNbtUtil.fromBlockState(state));
         return result;
     }
 
     public static BlockState getBit(ItemStack stack) {
-        return BitNbtUtil.toBlockState(stack.getSubNbt("bit"));
+        return BitNbtUtil.toBlockState(StackNbt.get(stack, "bit"));
     }
 
     public static boolean canBeChiseled(BlockState state, World world, BlockPos pos) {
